@@ -164,7 +164,7 @@
 <div id="toast"></div>
 
 <script>
-var BUILD = '202611281446';
+var BUILD = '202611281532';
 var DEPLOY_ID = 'AKfycbwSE7kfAV7avEunTPzP9drNLq55iIXkeeE2Bi14S_BpREw1IrKlEvfqTrZ6g6kr3-rUYQ';
 // Chromeが複数Googleアカウントにログインしていると /macros/s/ がWorkspace用URLへ転送されて失敗する。
 // その場合に備えて順に試す。成功したものを記憶して以後それを使う。
@@ -364,6 +364,14 @@ function cfCard() {
   var html = '<div class="card"><h2>お金の要注意 <span class="sub">' + esc(CF.at) + ' 時点・銀行とAMEXの明細を請求書と突き合わせ</span>'
     + '<button class="btn mini sub" style="margin-left:8px" onclick="loadCashflow(true)">今すぐ取り込み直す</button>'
     + '<button class="btn mini sub" style="margin-left:6px" onclick="openReport()">シートで見る</button></h2>';
+  // どの期間を明細ファイル（管理画面のCSV）で取り込んだか
+  var cov = CF.cover || {};
+  function span(k) { return (cov[k] || []).map(function (r) { return r[0].slice(5) + '〜' + r[1].slice(5); }).join('、') || 'まだ無し'; }
+  html += '<div style="font-size:12px;margin:-2px 0 10px;padding:8px 10px;background:#f6f8fb;border-radius:8px;line-height:1.7">'
+    + '明細ファイルで取り込み済み：GMO ' + esc(span('gmo')) + '／AMEX ' + esc(span('amex'))
+    + '（それ以外の期間は freee 経由）'
+    + (CF.folder ? '<br>管理画面からダウンロードした CSV・xlsx を <a href="' + esc(CF.folder) + '" target="_blank">明細フォルダ</a> に入れると、翌朝7時（または「今すぐ取り込み直す」）で反映されます' : '')
+    + '</div>';
 
   // 月の利益（先月・今月）
   html += '<div class="tablewrap"><table><tr><th>会社</th><th>月</th><th class="num">売上（入金）</th><th class="num">費用（銀行）</th><th class="num">カード利用</th><th class="num">簡易利益</th><th class="num">freee 純損益</th></tr>';
