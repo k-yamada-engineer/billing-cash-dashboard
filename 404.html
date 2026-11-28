@@ -164,7 +164,7 @@
 <div id="toast"></div>
 
 <script>
-var BUILD = '202610091854';
+var BUILD = '202611281446';
 var DEPLOY_ID = 'AKfycbwSE7kfAV7avEunTPzP9drNLq55iIXkeeE2Bi14S_BpREw1IrKlEvfqTrZ6g6kr3-rUYQ';
 // Chromeが複数Googleアカウントにログインしていると /macros/s/ がWorkspace用URLへ転送されて失敗する。
 // その場合に備えて順に試す。成功したものを記憶して以後それを使う。
@@ -339,9 +339,65 @@ function metrics(co) {
 }
 
 /* ---------- ホーム ---------- */
+var CF = null, CF_LOADING = false;
+function loadCashflow(rebuild) {
+  if (CF_LOADING) return;
+  CF_LOADING = true;
+  if (rebuild) toast('明細を取り込み直しています…（1分ほど）');
+  jsonp(rebuild ? 'buildCashflowNow' : 'getCashflow', [])
+    .then(function (r) {
+      CF_LOADING = false;
+      var j = JSON.parse(r);
+      CF = j.summary || null;
+      if (rebuild && j.result) toast(j.result);
+      if (TAB === 'cash') renderCash();
+    })
+    .catch(function () { CF_LOADING = false; });
+}
+
+/** 銀行とAMEXの明細を請求書と突き合わせた結果（毎朝7時に作り直し） */
+function cfCard() {
+  if (!CF) {
+    if (!CF_LOADING) loadCashflow(false);
+    return '<div class="card"><h2>お金の要注意 <span class="sub">読み込んでいます…</span></h2></div>';
+  }
+  var html = '<div class="card"><h2>お金の要注意 <span class="sub">' + esc(CF.at) + ' 時点・銀行とAMEXの明細を請求書と突き合わせ</span>'
+    + '<button class="btn mini sub" style="margin-left:8px" onclick="loadCashflow(true)">今すぐ取り込み直す</button>'
+    + '<button class="btn mini sub" style="margin-left:6px" onclick="openReport()">シートで見る</button></h2>';
+
+  // 月の利益（先月・今月）
+  html += '<div class="tablewrap"><table><tr><th>会社</th><th>月</th><th class="num">売上（入金）</th><th class="num">費用（銀行）</th><th class="num">カード利用</th><th class="num">簡易利益</th><th class="num">freee 純損益</th></tr>';
+  ['A', 'B'].forEach(function (co) {
+    (CF.months[co] || []).forEach(function (m) {
+      var p = m['簡易利益'];
+      html += '<tr><td>' + esc(coName(co)) + '</td><td>' + esc(m.m) + '</td>'
+        + '<td class="num">' + yen(m['売上']) + '</td><td class="num">' + yen(m['費用']) + '</td><td class="num">' + yen(m['カード']) + '</td>'
+        + '<td class="num ' + (p < 0 ? 'minus' : 'plus') + '"><b>' + (p < 0 ? '−' + yen(-p) : yen(p)) + '</b></td>'
+        + '<td class="num">' + (m['freee純損益'] === null || m['freee純損益'] === undefined ? '<span class="muted">—</span>' : yen(m['freee純損益'])) + '</td></tr>';
+    });
+  });
+  html += '</table></div>'
+    + '<div class="muted" style="font-size:11.5px;margin:4px 0 10px">簡易利益＝入金−銀行からの支払い−カード利用（入金ベース）。freee 純損益は freee の試算表の値で、記帳が済んだ分だけです。</div>';
+
+  // 要注意の一覧
+  var w = CF.warn || [];
+  if (!w.length) {
+    html += '<div class="empty">気になるところは見つかりませんでした</div>';
+  } else {
+    html += '<div class="tablewrap"><table><tr><th>重さ</th><th>種類</th><th>会社</th><th>内容</th><th class="num">金額</th><th>日付</th></tr>';
+    w.forEach(function (x) {
+      var lv = x.lv >= 3 ? '<span class="pill p-red">高</span>' : x.lv === 2 ? '<span class="pill p-amber">中</span>' : '<span class="pill p-gray">低</span>';
+      html += '<tr><td>' + lv + '</td><td>' + esc(x.kind) + '</td><td>' + esc(String(x.co).replace(/株式会社/, '')) + '</td><td>' + esc(x.text) + '</td>'
+        + '<td class="num">' + (x.amt ? (x.amt < 0 ? '−' + yen(-x.amt) : yen(x.amt)) : '—') + '</td><td>' + esc(x.date) + '</td></tr>';
+    });
+    html += '</table></div>';
+  }
+  return html + '</div>';
+}
+
 function renderCash() {
   var list = cos();
-  var html = '<div class="' + (list.length > 1 ? 'grid2' : '') + '">';
+  var html = cfCard() + '<div class="' + (list.length > 1 ? 'grid2' : '') + '">';
   list.forEach(function (co) {
     var x = metrics(co);
     html += '<div class="card">'
